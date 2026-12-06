@@ -27,16 +27,17 @@ type ArtifactCfg struct {
 
 // Config mirrors .ciwatch.yml. All fields optional.
 type Config struct {
-	Backend      string           `yaml:"backend"`  // "github" (default) or "kern"
-	KernURL      string           `yaml:"kern_url"` // KERN base URL (fallback: KERN_URL)
-	Project      string           `yaml:"project"`  // KERN project slug (fallback: KERN_PROJECT / remote repo name)
-	Checks       []PreflightCheck `yaml:"checks"`
-	Verify       string           `yaml:"verify"`
-	ArtifactJobs []string         `yaml:"artifact_jobs"`
-	Artifact     ArtifactCfg      `yaml:"artifact"`
-	Gate         string           `yaml:"gate"`
-	DefaultRef   string           `yaml:"default_ref"`
-	Signatures   []SigRule        `yaml:"signatures"`
+	Backend       string           `yaml:"backend"`         // "github" (default) or "kern"
+	KernURL       string           `yaml:"kern_url"`        // KERN base URL (fallback: KERN_URL)
+	KernTokenFile string           `yaml:"kern_token_file"` // file containing KERN token (fallback: KERN_TOKEN_FILE)
+	Project       string           `yaml:"project"`         // KERN project slug (fallback: KERN_PROJECT / remote repo name)
+	Checks        []PreflightCheck `yaml:"checks"`
+	Verify        string           `yaml:"verify"`
+	ArtifactJobs  []string         `yaml:"artifact_jobs"`
+	Artifact      ArtifactCfg      `yaml:"artifact"`
+	Gate          string           `yaml:"gate"`
+	DefaultRef    string           `yaml:"default_ref"`
+	Signatures    []SigRule        `yaml:"signatures"`
 }
 
 // DefaultConfig returns the built-in defaults.
@@ -72,6 +73,7 @@ func LoadConfig(root string) (Config, error) {
 		return cfg, fmt.Errorf(".ciwatch.yml: unsupported backend %q (expected github or kern)", raw.Backend)
 	}
 	cfg.KernURL = strings.TrimSpace(raw.KernURL)
+	cfg.KernTokenFile = strings.TrimSpace(raw.KernTokenFile)
 	cfg.Project = strings.TrimSpace(raw.Project)
 	if len(raw.Checks) > 0 {
 		cfg.Checks = raw.Checks

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -65,6 +66,12 @@ type kernJob struct {
 // NewKern constructs a KERN API client, falling back to KERN_URL, KERN_TOKEN,
 // KERN_PROJECT, and finally the git origin remote's repository name.
 func NewKern(baseURL, token, project string) (*Kern, error) {
+	return NewKernWithTokenFile(baseURL, token, project, "")
+}
+
+// NewKernWithTokenFile is NewKern plus a file-backed token source. Precedence:
+// explicit token, explicit token file, KERN_TOKEN, then KERN_TOKEN_FILE.
+func NewKernWithTokenFile(baseURL, token, project, tokenFile string) (*Kern, error) {
 	if baseURL == "" {
 		baseURL = os.Getenv("KERN_URL")
 	}
@@ -72,11 +79,27 @@ func NewKern(baseURL, token, project string) (*Kern, error) {
 	if baseURL == "" {
 		return nil, fmt.Errorf("kern backend requires kern_url in .ciwatch.yml or KERN_URL")
 	}
+	if token == "" && tokenFile != "" {
+		var err error
+		token, err = readTokenFile(tokenFile)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if token == "" {
 		token = strings.TrimSpace(os.Getenv("KERN_TOKEN"))
 	}
 	if token == "" {
-		return nil, fmt.Errorf("kern backend requires KERN_TOKEN")
+		if envFile := strings.TrimSpace(os.Getenv("KERN_TOKEN_FILE")); envFile != "" {
+			var err error
+			token, err = readTokenFile(envFile)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	if token == "" {
+		return nil, fmt.Errorf("kern backend requires KERN_TOKEN or kern_token_file/KERN_TOKEN_FILE")
 	}
 	if project == "" {
 		project = strings.TrimSpace(os.Getenv("KERN_PROJECT"))
@@ -92,6 +115,31 @@ func NewKern(baseURL, token, project string) (*Kern, error) {
 		runUUIDs: map[int64]string{},
 		jobSteps: map[int64][]kernStep{},
 	}, nil
+}
+
+func expandHome(path string) string {
+	if path == "~" || strings.HasPrefix(path, "~/") {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			if path == "~" {
+				return home
+			}
+			return filepath.Join(home, strings.TrimPrefix(path, "~/"))
+		}
+	}
+	return path
+}
+
+func readTokenFile(path string) (string, error) {
+	path = expandHome(path)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read KERN token file: %w", err)
+	}
+	token := strings.TrimSpace(string(raw))
+	if token == "" {
+		return "", fmt.Errorf("KERN token file %s is empty", path)
+	}
+	return token, nil
 }
 
 func normalizeKernURL(raw string) string {

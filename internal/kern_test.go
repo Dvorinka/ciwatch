@@ -227,3 +227,58 @@ func TestKernWaitTransitionsRerunAndLogs(t *testing.T) {
 		t.Fatalf("Cancel failed: %v", err)
 	}
 }
+
+func TestKernTokenFileConfigurationAndFallback(t *testing.T) {
+	dir := t.TempDir()
+	tokenPath := filepath.Join(dir, "kern-token")
+	if err := os.WriteFile(tokenPath, []byte("file-token\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	yml := `backend: kern
+kern_url: https://kern.example.com
+kern_token_file: ` + tokenPath + `
+project: demo
+`
+	if err := os.WriteFile(filepath.Join(dir, ".ciwatch.yml"), []byte(yml), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadConfig(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.KernTokenFile != tokenPath {
+		t.Fatalf("kern token file not loaded: %+v", cfg)
+	}
+	k, err := NewKernWithTokenFile("https://kern.example.com", "", "demo", cfg.KernTokenFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k.Token != "file-token" {
+		t.Fatalf("token file not used")
+	}
+
+	t.Setenv("KERN_TOKEN", "")
+	t.Setenv("KERN_TOKEN_FILE", tokenPath)
+	k, err = NewKern("https://kern.example.com", "", "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k.Token != "file-token" {
+		t.Fatalf("KERN_TOKEN_FILE fallback not used")
+	}
+
+	homeToken := filepath.Join(dir, "home-token")
+	if err := os.WriteFile(homeToken, []byte("home-token-file\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", dir)
+	if got := expandHome("~/home-token"); got != homeToken {
+		t.Fatalf("expandHome = %q, want %q", got, homeToken)
+	}
+
+	if _, err := NewKernWithTokenFile("https://kern.example.com", "", "demo", filepath.Join(dir, "missing")); err == nil {
+		t.Fatal("missing token file should fail")
+	} else if strings.Contains(err.Error(), "file-token") {
+		t.Fatalf("token material leaked in error: %v", err)
+	}
+}

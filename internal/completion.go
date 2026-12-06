@@ -15,11 +15,11 @@ func Completion(shell string) (string, error) {
     return 0
   fi
   case "$prev" in
-    --run|--pr|--job|--timeout|--base|--tag|--backend|--kern-url|--project) COMPREPLY=(); return 0 ;;
+    --run|--pr|--job|--timeout|--base|--tag|--backend|--kern-url|--kern-token-file|--project) COMPREPLY=(); return 0 ;;
     --files|--artifact) COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
     completion) COMPREPLY=($(compgen -W "bash zsh fish" -- "$cur")); return 0 ;;
   esac
-  COMPREPLY=($(compgen -W "--run --ref --pr --job --timeout --rerun-flaky --notify --artifact --tag --cancel-superseded --base --files --all --failures --gate --backend --kern-url --project --json" -- "$cur"))
+  COMPREPLY=($(compgen -W "--run --ref --pr --job --timeout --rerun-flaky --notify --artifact --tag --cancel-superseded --base --files --all --failures --gate --backend --kern-url --kern-token-file --project --json" -- "$cur"))
 }
 complete -F _ciwatch ciwatch
 `, nil
@@ -49,6 +49,7 @@ _ciwatch() {
     '--gate[gate job]:job:' \
     '--backend[CI backend]:backend:(github kern)' \
     '--kern-url[KERN control-plane URL]:url:' \
+    '--kern-token-file[KERN token file]:file:_files' \
     '--project[KERN project slug]:slug:' \
     '--json[structured output]'
 }
@@ -73,6 +74,7 @@ complete -c ciwatch -l failures -d 'failures only'
 complete -c ciwatch -l gate -r -d 'gate job'
 complete -c ciwatch -l backend -r -d 'CI backend (github or kern)'
 complete -c ciwatch -l kern-url -r -d 'KERN control-plane URL'
+complete -c ciwatch -l kern-token-file -r -F -d 'KERN token file'
 complete -c ciwatch -l project -r -d 'KERN project slug'
 complete -c ciwatch -l json -d 'structured output'
 `, nil
