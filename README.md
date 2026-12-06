@@ -35,7 +35,7 @@ places:
    reads. `ciwatch` stores failure signatures and surfaces prior occurrences
    — `previous_occurrence: run 17321`.
 
-GitHub Actions (via `gh`) by default, or an optional self-hosted KERN control plane (`backend: kern` with `KERN_URL` / `KERN_TOKEN`). No daemon, no MCP server, no
+GitHub Actions (via `gh`) by default, or an optional self-hosted KERN control plane (`backend: kern` with `KERN_URL` plus `KERN_TOKEN` or a token file). No daemon, no MCP server, no
 LLM summarization, no web UI. One-shot binary, JSONL history, done.
 
 ## Features
@@ -166,7 +166,8 @@ gate: deploy        # deploy-path gate override
 
 # optional KERN CI backend (defaults to GitHub Actions via gh)
 # backend: kern
-# kern_url: https://kern.example.com   # or KERN_URL env var; auth via KERN_TOKEN
+# kern_url: https://kern.example.com   # or KERN_URL env var
+# kern_token_file: ~/.config/kern/token # or KERN_TOKEN_FILE; KERN_TOKEN also works
 # project: my-app                      # optional slug override (or KERN_PROJECT)
 
 # custom failure signatures — matched before the built-in classifiers.

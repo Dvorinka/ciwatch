@@ -18,7 +18,7 @@ const usage = `ciwatch — CI companion for coding agents
 
 usage:
   ciwatch wait      [--run <id>] [--ref <name>] [--pr <n>] [--job <name>]
-                [--backend github|kern] [--kern-url <url>] [--project <slug>]
+                [--backend github|kern] [--kern-url <url>] [--kern-token-file <path>] [--project <slug>]
                 [--timeout 45m] [--rerun-flaky] [--notify]
                 [--artifact <path>]... [--json]
   ciwatch push      [--tag <v> | HEAD] [--cancel-superseded] [wait flags]
@@ -201,14 +201,16 @@ func cmdHistory(args []string) int {
 }
 
 type backendOpts struct {
-	Backend string
-	KernURL string
-	Project string
+	Backend       string
+	KernURL       string
+	KernTokenFile string
+	Project       string
 }
 
 func backendFlags(fs *flag.FlagSet, b *backendOpts) {
 	fs.StringVar(&b.Backend, "backend", "", "CI backend override (github or kern)")
 	fs.StringVar(&b.KernURL, "kern-url", "", "KERN control-plane URL override")
+	fs.StringVar(&b.KernTokenFile, "kern-token-file", "", "file containing KERN token")
 	fs.StringVar(&b.Project, "project", "", "KERN project slug override")
 }
 
@@ -237,8 +239,9 @@ func setup(b backendOpts) (internal.API, internal.Config, error) {
 		return api, cfg, nil
 	case "kern":
 		kernURL := firstNonEmpty(b.KernURL, cfg.KernURL)
+		tokenFile := firstNonEmpty(b.KernTokenFile, cfg.KernTokenFile)
 		project := firstNonEmpty(b.Project, cfg.Project)
-		api, err := internal.NewKern(kernURL, "", project)
+		api, err := internal.NewKernWithTokenFile(kernURL, "", project, tokenFile)
 		if err != nil {
 			return nil, cfg, err
 		}
