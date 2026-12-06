@@ -6,7 +6,7 @@ import "fmt"
 func Completion(shell string) (string, error) {
 	switch shell {
 	case "bash":
-		return `_cix() {
+		return `_ciwatch() {
   local cur prev
   cur="${COMP_WORDS[COMP_CWORD]}"
   prev="${COMP_WORDS[COMP_CWORD-1]}"
@@ -21,11 +21,11 @@ func Completion(shell string) (string, error) {
   esac
   COMPREPLY=($(compgen -W "--run --ref --pr --job --timeout --rerun-flaky --notify --artifact --tag --cancel-superseded --base --files --all --failures --gate --json" -- "$cur"))
 }
-complete -F _cix ciwatch
+complete -F _ciwatch ciwatch
 `, nil
 	case "zsh":
 		return `#compdef ciwatch
-_cix() {
+_ciwatch() {
   local -a cmds=(wait push status preflight history version completion)
   if (( CURRENT == 2 )); then
     _describe 'command' cmds
@@ -49,7 +49,7 @@ _cix() {
     '--gate[gate job]:job:' \
     '--json[structured output]'
 }
-_cix "$@"
+_ciwatch "$@"
 `, nil
 	case "fish":
 		return `complete -c ciwatch -n '__fish_use_subcommand' -a 'wait push status preflight history version completion'

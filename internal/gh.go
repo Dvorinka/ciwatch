@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os/exec"
 	"strings"
 	"time"
@@ -136,10 +137,14 @@ func (g *GH) ListRuns(headSHA string) ([]Run, error) {
 	return res.Runs, nil
 }
 
+func runsForRefPath(repo, ref string) string {
+	return fmt.Sprintf("repos/%s/actions/runs?branch=%s", repo, url.QueryEscape(ref))
+}
+
 // ListRunsForRef returns runs for a branch/tag name — fallback when the
 // sha isn't known (e.g. remote-only refs).
 func (g *GH) ListRunsForRef(ref string) ([]Run, error) {
-	out, err := g.api(fmt.Sprintf("repos/%s/actions/runs?branch=%s", g.Repo, ref))
+	out, err := g.api(runsForRefPath(g.Repo, ref))
 	if err != nil {
 		return nil, err
 	}

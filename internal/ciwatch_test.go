@@ -433,3 +433,23 @@ func TestSignatureRules(t *testing.T) {
 		t.Fatal("bad regex should error")
 	}
 }
+
+func TestCompletionAndRefEscape(t *testing.T) {
+	for _, shell := range []string{"bash", "zsh"} {
+		script, err := Completion(shell)
+		if err != nil {
+			t.Fatalf("Completion(%q): %v", shell, err)
+		}
+		if strings.Contains(script, "_cix") {
+			t.Fatalf("%s completion still contains _cix:\n%s", shell, script)
+		}
+		if !strings.Contains(script, "_ciwatch") {
+			t.Fatalf("%s completion missing _ciwatch:\n%s", shell, script)
+		}
+	}
+	got := runsForRefPath("o/r", "feat/a+b#1")
+	want := "repos/o/r/actions/runs?branch=feat%2Fa%2Bb%231"
+	if got != want {
+		t.Fatalf("runsForRefPath = %q, want %q", got, want)
+	}
+}
