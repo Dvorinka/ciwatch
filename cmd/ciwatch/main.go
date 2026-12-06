@@ -18,10 +18,11 @@ const usage = `ciwatch — CI companion for coding agents
 
 usage:
   ciwatch wait      [--run <id>] [--ref <name>] [--pr <n>] [--job <name>]
+                [--backend github|kern] [--kern-url <url>] [--project <slug>]
                 [--timeout 45m] [--rerun-flaky] [--notify]
                 [--artifact <path>]... [--json]
   ciwatch push      [--tag <v> | HEAD] [--cancel-superseded] [wait flags]
-  ciwatch status    [--ref <name> | --pr <n>] [--json]
+  ciwatch status    [--ref <name> | --pr <n>] [--backend github|kern] [--json]
   ciwatch preflight [--base <ref>] [--files a.go,b.ts] [--all] [--json]
   ciwatch history   [--job <name>] [--failures] [--json]
   ciwatch version
@@ -110,11 +111,13 @@ func parseFlags(fs *flag.FlagSet, args []string) (int, bool) {
 func cmdWait(args []string) int {
 	fs := flag.NewFlagSet("wait", flag.ContinueOnError)
 	var w internal.WaitOpts
+	var b backendOpts
 	waitFlags(fs, &w)
+	backendFlags(fs, &b)
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
 	}
-	api, cfg, err := setup()
+	api, cfg, err := setup(b)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 5
@@ -125,15 +128,17 @@ func cmdWait(args []string) int {
 func cmdStatus(args []string) int {
 	fs := flag.NewFlagSet("status", flag.ContinueOnError)
 	var w internal.WaitOpts
+	var b backendOpts
 	fs.StringVar(&w.Ref, "ref", "", "branch or tag")
 	fs.Int64Var(&w.RunID, "run", 0, "run id")
 	fs.IntVar(&w.PR, "pr", 0, "resolve run for this PR's head commit")
 	fs.StringVar(&w.Gate, "gate", "", "gate job override")
 	fs.BoolVar(&w.JSON, "json", false, "structured output")
+	backendFlags(fs, &b)
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
 	}
-	api, cfg, err := setup()
+	api, cfg, err := setup(b)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 5
@@ -144,14 +149,16 @@ func cmdStatus(args []string) int {
 func cmdPush(args []string) int {
 	fs := flag.NewFlagSet("push", flag.ContinueOnError)
 	var p internal.PushOpts
+	var b backendOpts
 	fs.StringVar(&p.Tag, "tag", "", "push a tag instead of HEAD")
 	fs.BoolVar(&p.CancelSuperseded, "cancel-superseded", false,
 		"cancel older in-progress runs for this sha")
 	waitFlags(fs, &p.Wait)
+	backendFlags(fs, &b)
 	if code, ok := parseFlags(fs, args); !ok {
 		return code
 	}
-	api, cfg, err := setup()
+	api, cfg, err := setup(b)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		return 5
@@ -193,15 +200,59 @@ func cmdHistory(args []string) int {
 	return internal.History(h, os.Stdout)
 }
 
-// setup wires the gh API and .ciwatch.yml config.
-func setup() (*internal.GH, internal.Config, error) {
+type backendOpts struct {
+	Backend string
+	KernURL string
+	Project string
+}
+
+func backendFlags(fs *flag.FlagSet, b *backendOpts) {
+	fs.StringVar(&b.Backend, "backend", "", "CI backend override (github or kern)")
+	fs.StringVar(&b.KernURL, "kern-url", "", "KERN control-plane URL override")
+	fs.StringVar(&b.Project, "project", "", "KERN project slug override")
+}
+
+// setup wires the configured CI backend API (GitHub Actions or KERN) and .ciwatch.yml config.
+func setup(b backendOpts) (internal.API, internal.Config, error) {
 	cfg, err := internal.LoadConfig(".")
 	if err != nil {
 		return nil, cfg, err
 	}
-	api, err := internal.NewGH()
-	if err != nil {
-		return nil, cfg, err
+	backend := strings.ToLower(strings.TrimSpace(b.Backend))
+	if backend == "" {
+		backend = cfg.Backend
 	}
-	return api, cfg, nil
+	if backend == "" {
+		backend = strings.ToLower(strings.TrimSpace(os.Getenv("CIWATCH_BACKEND")))
+	}
+	if backend == "" {
+		backend = "github"
+	}
+	switch backend {
+	case "github":
+		api, err := internal.NewGH()
+		if err != nil {
+			return nil, cfg, err
+		}
+		return api, cfg, nil
+	case "kern":
+		kernURL := firstNonEmpty(b.KernURL, cfg.KernURL)
+		project := firstNonEmpty(b.Project, cfg.Project)
+		api, err := internal.NewKern(kernURL, "", project)
+		if err != nil {
+			return nil, cfg, err
+		}
+		return api, cfg, nil
+	default:
+		return nil, cfg, fmt.Errorf("unsupported backend %q (expected github or kern)", backend)
+	}
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
 }
