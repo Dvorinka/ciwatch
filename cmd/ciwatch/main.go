@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -39,7 +40,15 @@ func main() {
 		fmt.Println("ciwatch", version)
 		return
 	}
-	if os.Args[1] == "completion" && len(os.Args) >= 3 {
+	if os.Args[1] == "completion" {
+		if len(os.Args) < 3 {
+			fmt.Fprint(os.Stderr, usage)
+			os.Exit(5)
+		}
+		if os.Args[2] == "--help" || os.Args[2] == "-h" {
+			fmt.Print(usage)
+			return
+		}
 		s, err := internal.Completion(os.Args[2])
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
@@ -88,12 +97,22 @@ type strList []string
 func (s *strList) String() string     { return strings.Join(*s, ",") }
 func (s *strList) Set(v string) error { *s = append(*s, v); return nil }
 
+func parseFlags(fs *flag.FlagSet, args []string) (int, bool) {
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0, false
+		}
+		return 5, false
+	}
+	return 0, true
+}
+
 func cmdWait(args []string) int {
 	fs := flag.NewFlagSet("wait", flag.ContinueOnError)
 	var w internal.WaitOpts
 	waitFlags(fs, &w)
-	if err := fs.Parse(args); err != nil {
-		return 5
+	if code, ok := parseFlags(fs, args); !ok {
+		return code
 	}
 	api, cfg, err := setup()
 	if err != nil {
@@ -111,8 +130,8 @@ func cmdStatus(args []string) int {
 	fs.IntVar(&w.PR, "pr", 0, "resolve run for this PR's head commit")
 	fs.StringVar(&w.Gate, "gate", "", "gate job override")
 	fs.BoolVar(&w.JSON, "json", false, "structured output")
-	if err := fs.Parse(args); err != nil {
-		return 5
+	if code, ok := parseFlags(fs, args); !ok {
+		return code
 	}
 	api, cfg, err := setup()
 	if err != nil {
@@ -129,8 +148,8 @@ func cmdPush(args []string) int {
 	fs.BoolVar(&p.CancelSuperseded, "cancel-superseded", false,
 		"cancel older in-progress runs for this sha")
 	waitFlags(fs, &p.Wait)
-	if err := fs.Parse(args); err != nil {
-		return 5
+	if code, ok := parseFlags(fs, args); !ok {
+		return code
 	}
 	api, cfg, err := setup()
 	if err != nil {
@@ -148,8 +167,8 @@ func cmdPreflight(args []string) int {
 	fs.StringVar(&files, "files", "", "comma-separated changed files (overrides git diff)")
 	fs.BoolVar(&p.All, "all", false, "run all checks even after a failure")
 	fs.BoolVar(&p.JSON, "json", false, "structured output")
-	if err := fs.Parse(args); err != nil {
-		return 5
+	if code, ok := parseFlags(fs, args); !ok {
+		return code
 	}
 	if files != "" {
 		p.Files = strings.Split(files, ",")
@@ -168,8 +187,8 @@ func cmdHistory(args []string) int {
 	fs.StringVar(&h.Job, "job", "", "filter to one job")
 	fs.BoolVar(&h.Failures, "failures", false, "list failures only")
 	fs.BoolVar(&h.JSON, "json", false, "structured output")
-	if err := fs.Parse(args); err != nil {
-		return 5
+	if code, ok := parseFlags(fs, args); !ok {
+		return code
 	}
 	return internal.History(h, os.Stdout)
 }
