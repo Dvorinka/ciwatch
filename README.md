@@ -35,7 +35,7 @@ places:
    reads. `ciwatch` stores failure signatures and surfaces prior occurrences
    — `previous_occurrence: run 17321`.
 
-GitHub Actions only, via the `gh` CLI. No daemon, no MCP server, no
+GitHub Actions (via `gh`) by default, or an optional self-hosted KERN control plane (`backend: kern` with `KERN_URL` / `KERN_TOKEN`). No daemon, no MCP server, no
 LLM summarization, no web UI. One-shot binary, JSONL history, done.
 
 ## Features
@@ -164,6 +164,11 @@ artifact:
 
 gate: deploy        # deploy-path gate override
 
+# optional KERN CI backend (defaults to GitHub Actions via gh)
+# backend: kern
+# kern_url: https://kern.example.com   # or KERN_URL env var; auth via KERN_TOKEN
+# project: my-app                      # optional slug override (or KERN_PROJECT)
+
 # custom failure signatures — matched before the built-in classifiers.
 # project-specific flakes get their own name instead of generic/*
 signatures:
@@ -212,7 +217,7 @@ external service.
 ## Non-goals
 
 - No daemon, no MCP server, no web UI, no LLM log summarization.
-- GitHub Actions only — no GitLab/Gitea in v1.
+- GitHub Actions and self-hosted KERN control planes — no GitLab/Gitea in v1.
 - No CI duration prediction beyond historical p90 reporting.
 - `ciwatch` does not run logs through a model; it slices them.
 

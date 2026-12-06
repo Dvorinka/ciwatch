@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -26,6 +27,9 @@ type ArtifactCfg struct {
 
 // Config mirrors .ciwatch.yml. All fields optional.
 type Config struct {
+	Backend      string           `yaml:"backend"`  // "github" (default) or "kern"
+	KernURL      string           `yaml:"kern_url"` // KERN base URL (fallback: KERN_URL)
+	Project      string           `yaml:"project"`  // KERN project slug (fallback: KERN_PROJECT / remote repo name)
 	Checks       []PreflightCheck `yaml:"checks"`
 	Verify       string           `yaml:"verify"`
 	ArtifactJobs []string         `yaml:"artifact_jobs"`
@@ -63,6 +67,12 @@ func LoadConfig(root string) (Config, error) {
 	if err := yaml.Unmarshal(b, &raw); err != nil {
 		return cfg, fmt.Errorf("malformed .ciwatch.yml: %w", err)
 	}
+	cfg.Backend = strings.ToLower(strings.TrimSpace(raw.Backend))
+	if cfg.Backend != "" && cfg.Backend != "github" && cfg.Backend != "kern" {
+		return cfg, fmt.Errorf(".ciwatch.yml: unsupported backend %q (expected github or kern)", raw.Backend)
+	}
+	cfg.KernURL = strings.TrimSpace(raw.KernURL)
+	cfg.Project = strings.TrimSpace(raw.Project)
 	if len(raw.Checks) > 0 {
 		cfg.Checks = raw.Checks
 	}
